@@ -32,10 +32,48 @@ jobs:
           test -f source/gradlew
           chmod +x source/gradlew
 
-      - name: Apply Minecraft 1.21.4 mapping fix
+      - name: Apply Minecraft 1.21.4 and Java compatibility fixes
         run: |
-          sed -i 's/@Invoker("renderMapInTwoHands")/@Invoker("renderMapInBothHands")/' source/src/main/java/zov/tikiware/mixin/HeldItemRendererAccessor.java
-          grep -q '@Invoker("renderMapInBothHands")' source/src/main/java/zov/tikiware/mixin/HeldItemRendererAccessor.java
+          python3 - <<'PY'
+          from pathlib import Path
+
+          accessor = Path("source/src/main/java/zov/tikiware/mixin/HeldItemRendererAccessor.java")
+          text = accessor.read_text()
+          old = '@Invoker("renderMapInTwoHands")'
+          new = '@Invoker("renderMapInBothHands")'
+          if old in text:
+              text = text.replace(old, new)
+          if new not in text:
+              raise SystemExit("HeldItemRenderer accessor mapping patch did not apply")
+          accessor.write_text(text)
+
+          interface = Path("source/src/main/java/zov/tikiware/module/list/render/hud/Interface.java")
+          text = interface.read_text()
+          anchor = 'public class Interface extends Module {'
+          declarations = '''public class Interface extends Module {
+
+              private static final Pattern PREFIX_PATTERN = Pattern.compile(".*[\\\\[【].*[\\\\]】].*");
+              private static final Pattern PLAYER_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");'''
+          if 'PREFIX_PATTERN' not in text:
+              if anchor not in text:
+                  raise SystemExit("Interface class declaration not found")
+              text = text.replace(anchor, declarations, 1)
+          text = text.replace('prefixMatches.matcher(', 'PREFIX_PATTERN.matcher(')
+          text = text.replace('namePattern.matcher(', 'PLAYER_NAME_PATTERN.matcher(')
+          interface.write_text(text)
+          if 'PREFIX_PATTERN.matcher(' not in text or 'PLAYER_NAME_PATTERN.matcher(' not in text:
+              raise SystemExit("Interface pattern patch did not apply")
+
+          aim = Path("source/src/main/java/zov/tikiware/module/list/combat/AimAssist.java")
+          text = aim.read_text()
+          old = 'RotationComponent.update(new Rotation(RotationUtil.calculate(point)), s, s, 60f, 2, 0, true);'
+          new = 'RotationComponent.update(new Rotation(RotationUtil.calculate(point)), s, s, 60f, 60f, 2, 0, true);'
+          if old in text:
+              text = text.replace(old, new)
+          if new not in text:
+              raise SystemExit("AimAssist rotation signature patch did not apply")
+          aim.write_text(text)
+          PY
 
       - name: Build TikiWare
         working-directory: source
