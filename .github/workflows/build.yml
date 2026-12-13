@@ -32,6 +32,11 @@ jobs:
           test -f source/gradlew
           chmod +x source/gradlew
 
+      - name: Apply Minecraft 1.21.4 mapping fix
+        run: |
+          sed -i 's/@Invoker("renderMapInTwoHands")/@Invoker("renderMapInBothHands")/' source/src/main/java/zov/tikiware/mixin/HeldItemRendererAccessor.java
+          grep -q '@Invoker("renderMapInBothHands")' source/src/main/java/zov/tikiware/mixin/HeldItemRendererAccessor.java
+
       - name: Build TikiWare
         working-directory: source
         run: ./gradlew clean build --no-daemon --stacktrace
