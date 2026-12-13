@@ -1,0 +1,47 @@
+name: TikiWare Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build.yml'
+      - 'TikiWare-v4.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Extract source archive
+        run: |
+          mkdir -p source
+          unzip -q TikiWare-v4.zip -d source
+          test -f source/build.gradle
+          test -f source/gradlew
+          chmod +x source/gradlew
+
+      - name: Build TikiWare
+        working-directory: source
+        run: ./gradlew clean build --no-daemon --stacktrace
+
+      - name: Upload JAR files
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TikiWare-v4-build
+          path: source/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
